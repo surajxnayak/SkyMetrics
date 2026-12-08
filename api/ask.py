@@ -35,6 +35,10 @@ FALLBACK_MESSAGE = (
     "answer that question. Try asking about a specific route (DEL-BOM, DEL-BLR, or "
     "BOM-BLR), a time period, or how the index is calculated."
 )
+NO_CLOSING_TEXT_MESSAGE = (
+    "I pulled the real data for that (see below), but didn't get a written summary "
+    "back this time -- try asking again."
+)
 
 _VALID_ROUTES = {"DEL-BOM", "DEL-BLR", "BOM-BLR"}
 _VALID_FREQUENCIES = {"daily", "weekly", "monthly"}
@@ -255,7 +259,11 @@ def answer_question(
 
         if part.function_call is None:
             if tool_calls:
-                return {"answer": part.text, "tool_calls": tool_calls}
+                # Gemini occasionally ends a turn with blank/no text after a
+                # real tool call (no closing remark) instead of raising an
+                # error -- without this, the caller got real tool_calls but
+                # a null/empty answer, which the UI rendered as nothing.
+                return {"answer": part.text or NO_CLOSING_TEXT_MESSAGE, "tool_calls": tool_calls}
             return {"answer": FALLBACK_MESSAGE, "tool_calls": []}
 
         name = part.function_call.name

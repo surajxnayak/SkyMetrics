@@ -4,7 +4,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from api.ask import FALLBACK_MESSAGE, _tool_get_fare_records, _tool_get_index, answer_question
+from api.ask import (
+    FALLBACK_MESSAGE,
+    NO_CLOSING_TEXT_MESSAGE,
+    _tool_get_fare_records,
+    _tool_get_index,
+    answer_question,
+)
 
 pytestmark = pytest.mark.skipif(
     "DATABASE_URL" not in os.environ, reason="DATABASE_URL not set in this environment"
@@ -57,6 +63,23 @@ def test_answers_using_the_real_tool_result_after_one_tool_call():
     assert result["answer"] == "The index uses 3 routes: DEL-BOM, DEL-BLR, BOM-BLR."
     assert len(result["tool_calls"]) == 1
     assert result["tool_calls"][0]["name"] == "get_metadata"
+
+
+def test_falls_back_to_a_real_message_when_gemini_ends_with_blank_text_after_a_tool_call():
+    # Regression: Gemini can end a turn with function_call=None and text=""
+    # (no closing remark) right after a real tool call. Previously this
+    # returned {"answer": "", "tool_calls": [...]} -- real data, but an
+    # answer the UI rendered as nothing, looking like a raw JSON dump.
+    client = MagicMock()
+    client.models.generate_content.side_effect = [
+        _function_call_response("get_metadata", {}),
+        _text_response(""),
+    ]
+
+    result = answer_question("What routes are in the index?", [], conn=MagicMock(), client=client)
+
+    assert result["answer"] == NO_CLOSING_TEXT_MESSAGE
+    assert len(result["tool_calls"]) == 1
 
 
 def test_supports_multiple_tool_calls_in_one_turn():
