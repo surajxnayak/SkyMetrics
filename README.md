@@ -25,8 +25,11 @@ the Smart India Hackathon 2026 (problem statement SIH26056, MoSPI/DIID).
   run before any quote reaches the index calculation.
 - **Authenticated REST API** — read-only, API-key gated, rate-limited;
   no computation happens at request time, only reads of pre-computed data.
-- **Analyst dashboard** — trend view, sector heatmap, lead-time elasticity,
-  a filterable raw-data drill-down with CSV export, and a data-quality panel.
+- **Analyst dashboard** — route map, trend view, sector heatmap, lead-time
+  elasticity, a filterable raw-data drill-down with CSV export, and a
+  data-quality panel, behind a login screen (UI only — no auth backend yet).
+- **Ask APIx** — a natural-language Q&A widget: Gemini answers questions by
+  calling read-only tools over the real index and fare data, never by guessing.
 - **External validation** — the computed index is back-tested against a real
   Government of India reference series (Ministry of Commerce's Service PPI)
   — see `docs/validation-report.md`.
@@ -73,6 +76,7 @@ reads what's already there.
 |------------|---------------------------------------------------------------------|
 | Backend    | Python 3.11+, FastAPI, Uvicorn, psycopg 3                          |
 | Database   | PostgreSQL (tested against [Neon](https://neon.tech) serverless)    |
+| AI         | Google Gemini (`google-genai`) for Ask APIx                        |
 | Frontend   | React 18, TypeScript, Vite, Tailwind CSS, Recharts                  |
 | Testing    | pytest (backend, against a real Postgres instance), Vitest + Testing Library (frontend), ruff (lint) |
 | Infra/CI   | GitHub Actions — test/lint on push, a daily cron for the live scrape |
@@ -89,6 +93,8 @@ key in `SKYMETRICS_API_KEYS`, plus a per-key rate limit of 60 requests/60s.
 | GET    | `/fares`         | Cleaned fare records, filterable by route, source, carrier, advance window, fare class, date range |
 | GET    | `/fare-records`  | The same fare data shaped for tabular drill-down, with a mean total fare across the filtered set |
 | GET    | `/metadata`      | Route weights, formula descriptions, and available index snapshots |
+| POST   | `/ask`           | Natural-language question → Gemini answer grounded in tool calls over the index/fare data (needs `GEMINI_API_KEY`) |
+| GET    | `/map/routes`    | Route edges and CPI values for the dashboard map |
 
 Interactive docs (Swagger UI) are served at `/docs` when the API is running.
 
@@ -153,7 +159,7 @@ Python 3.11+ and a PostgreSQL database (a free-tier
 
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt
-cp .env.example .env   # fill in DATABASE_URL and SKYMETRICS_API_KEYS
+cp .env.example .env   # fill in DATABASE_URL, SKYMETRICS_API_KEYS (and GEMINI_API_KEY for Ask APIx)
 export $(cat .env | xargs)
 python3 -m db.apply_schema   # one-time: creates fare_quotes and index_points
 ```
