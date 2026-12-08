@@ -36,24 +36,14 @@ the Smart India Hackathon 2026 (problem statement SIH26056, MoSPI/DIID).
 
 ## System architecture
 
-```
-Akasa Air
-    |
-    v
-scraper/run.py            (writes data/raw/*.jsonl, gitignored, ephemeral)
-    |
-    v
-pipeline/clean.py   ----> PostgreSQL: fare_quotes
-    |
-    v
-index/build.py      ----> PostgreSQL: index_points
-                                |
-                                v
-                          api/main.py (FastAPI REST, api/data_access.py reads both tables)
-                                |
-                                v
-                          dashboard/ (React + TypeScript, consumes the REST API)
-```
+![SkyMetrics architecture](docs/architecture/skymetrics-architecture.svg)
+
+A daily GitHub Actions cron runs scrape → clean → build; the index builder reads
+`fare_quotes` and writes a versioned `index_points` snapshot. The map tables hold
+dummy preview CPI from `dashboard/scripts/seed_map_cpi.py`, not scraped fares.
+Interactive version (click a box to jump to its source):
+[`docs/architecture/skymetrics-architecture.html`](docs/architecture/skymetrics-architecture.html)
+— download and open it locally.
 
 | Directory    | Responsibility                                                          |
 |--------------|--------------------------------------------------------------------------|
